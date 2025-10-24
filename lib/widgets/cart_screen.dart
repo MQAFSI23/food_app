@@ -193,6 +193,16 @@ class CartScreen extends StatelessWidget {
                 ),
               ),
               onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    backgroundColor: Colors.redAccent,
+                    content: Text(
+                      "Under Development",
+                      style: const TextStyle(color: white, fontWeight: FontWeight.bold),
+                    ),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
               },
               child: const Text(
                 "Checkout",

@@ -75,6 +75,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _navigateToDetail(Food food) {
+    FocusScope.of(context).unfocus();
+    
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -89,6 +91,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _toggleCart() {
+    FocusScope.of(context).unfocus();
+    
     setState(() {
       _isCartOpen = !_isCartOpen;
     });
@@ -316,7 +320,21 @@ Widget _buildHeader() {
             color: bgcolor2,
             borderRadius: BorderRadius.circular(15),
           ),
-          child: const Icon(Icons.tune, color: white),
+          child: IconButton(
+            icon: const Icon(Icons.tune, color: white),
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  backgroundColor: Colors.redAccent,
+                  content: Text(
+                    "Under Development",
+                    style: const TextStyle(color: white, fontWeight: FontWeight.bold),
+                  ),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            },
+          ),
         ),
       ],
     );

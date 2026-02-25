@@ -1,377 +1,236 @@
 import 'package:flutter/material.dart';
-import 'package:food_app/models/cart.dart';
-import 'package:food_app/models/food.dart';
-import 'package:food_app/services/cart_service.dart';
-import 'package:food_app/utilities/utils.dart';
+import 'package:provider/provider.dart';
+import 'package:food_app/services/restaurant_provider.dart';
+import 'package:food_app/models/models.dart';
 
 class DetailScreen extends StatefulWidget {
-  final Food foodInfo;
-  final CartService cartService;
-  const DetailScreen({super.key, required this.foodInfo, required this.cartService});
+  final String id;
+  const DetailScreen({super.key, required this.id});
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
 }
 
 class _DetailScreenState extends State<DetailScreen> {
-  final List<Additive> additives = [
-    Additive(
-        name: "None",
-        price: 0.0,
-        icon: Icons.not_interested_outlined,
-        iconColor: Colors.white),
-    Additive(
-        name: "Cream Cheese",
-        price: 7000.0,
-        icon: Icons.icecream_outlined,
-        iconColor: Colors.pink.shade100),
-    Additive(
-        name: "Avocado",
-        price: 5000.0,
-        icon: Icons.spa_outlined,
-        iconColor: Colors.greenAccent),
-    Additive(
-        name: "Tomato",
-        price: 3000.0,
-        icon: Icons.circle_outlined,
-        iconColor: Colors.red),
-  ];
+  final _nameController = TextEditingController();
+  final _reviewController = TextEditingController();
 
-  int _selectedAdditiveIndex = 0;
-  int _itemCount = 1;
-
-  void _incrementItem() {
-    setState(() {
-      _itemCount++;
-    });
-  }
-
-  void _decrementItem() {
-    setState(() {
-      if (_itemCount > 1) {
-        _itemCount--;
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted) {
+        Provider.of<RestaurantProvider>(context, listen: false).fetchDetail(widget.id);
       }
     });
   }
 
-  void _toggleFavorite() {
-    setState(() {
-      widget.foodInfo.isFavorite = !widget.foodInfo.isFavorite;
-    });
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _reviewController.dispose();
+    super.dispose();
   }
-
-  void _addItemToCart() {
-    final selectedAdditive = additives[_selectedAdditiveIndex];
-    widget.cartService.addToCart(widget.foodInfo, _itemCount, selectedAdditive);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: primaryclr,
-        content: Text(
-          "${widget.foodInfo.name} x$_itemCount added to cart!",
-          style: const TextStyle(color: white, fontWeight: FontWeight.bold),
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-
-    Navigator.of(context).pop();
-  }
-
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: bgcolor,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1400),
-                child: isMobile(context)
-                    ? _buildMobileLayout(context)
-                    : _buildDesktopLayout(context),
-              ),
+      body: Consumer<RestaurantProvider>(
+        builder: (context, prov, _) {
+          final state = prov.detailState;
+
+          if (state is LoadingState) {
+            return const Center(child: CircularProgressIndicator());
+          } else if (state is ErrorState<RestaurantDetail>) {
+            return Center(child: Text(state.message));
+          } else if (state is SuccessState<RestaurantDetail>) {
+            final resto = state.data;
+
+            return CustomScrollView(
+              slivers: [
+                SliverAppBar(
+                  expandedHeight: 250.0,
+                  pinned: true,
+                  flexibleSpace: FlexibleSpaceBar(
+                    title: Text(resto.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    background: Hero(
+                      tag: resto.id,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.network(
+                            'https://restaurant-api.dicoding.dev/images/medium/${resto.pictureId}',
+                            fit: BoxFit.cover,
+                          ),
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Colors.transparent, Colors.black87],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.location_on, color: Colors.red),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      resto.city, 
+                                      style: const TextStyle(fontSize: 16),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Row(
+                              children: [
+                                const Icon(Icons.star, color: Colors.orange),
+                                const SizedBox(width: 4),
+                                Text('${resto.rating} / 5.0', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(resto.address, style: const TextStyle(color: Colors.grey)),
+                        
+                        const SizedBox(height: 24),
+                        const Text("Tentang Restoran", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        Text(resto.description, style: const TextStyle(height: 1.5)),
+                        
+                        const SizedBox(height: 24),
+                        const Text("Menu Makanan", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8, runSpacing: 8,
+                          children: resto.foods.map((food) => Chip(
+                            label: Text(food),
+                            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                            side: BorderSide.none,
+                          )).toList(),
+                        ),
+
+                        const SizedBox(height: 24),
+                        const Text("Menu Minuman", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8, runSpacing: 8,
+                          children: resto.drinks.map((drink) => Chip(
+                            label: Text(drink),
+                            backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                            side: BorderSide.none,
+                          )).toList(),
+                        ),
+
+                        const Divider(height: 60, thickness: 1),
+
+                        const Text("Bagikan Pengalamanmu", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _nameController,
+                          decoration: InputDecoration(
+                            labelText: 'Nama Kamu',
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            isDense: true,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _reviewController,
+                          maxLines: 3,
+                          decoration: InputDecoration(
+                            labelText: 'Tulis ulasanmu di sini...',
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            alignLabelWithHint: true,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: () {
+                              if (_nameController.text.isNotEmpty && _reviewController.text.isNotEmpty) {
+                                prov.addReview(resto.id, _nameController.text, _reviewController.text);
+                                _nameController.clear();
+                                _reviewController.clear();
+                                FocusScope.of(context).unfocus();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Ulasan berhasil dikirim!')),
+                                );
+                              }
+                            },
+                            child: const Text('Kirim Ulasan', style: TextStyle(fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+
+                        const SizedBox(height: 32),
+                        const Text("Apa Kata Mereka?", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 12),
+                        
+                        ...resto.reviews.map((review) => Card(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          elevation: 1,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        review.name, 
+                                        style: const TextStyle(fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Text(review.date, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(review.review),
+                              ],
+                            ),
+                          ),
+                        )),
+                        const SizedBox(height: 40),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             );
-          },
-        ),
+          }
+          return const SizedBox();
+        },
       ),
-    );
-  }
-
-  Widget _buildMobileLayout(BuildContext context) {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildImageSection(context),
-          _buildDetailsSection(context, isMobile: true),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDesktopLayout(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 2,
-          child: SingleChildScrollView(
-            child: _buildImageSection(context, isMobile: false),
-          ),
-        ),
-        Expanded(
-          flex: 3,
-          child: SingleChildScrollView(
-            child: _buildDetailsSection(context, isMobile: false),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildImageSection(BuildContext context, {bool isMobile = true}) {
-    return Stack(
-      children: [
-        Hero(
-          tag: widget.foodInfo.image,
-          child: Container(
-            height: isMobile ? getScreenSize(context).height * 0.3 : 400,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              image: DecorationImage(
-                fit: BoxFit.cover,
-                image: AssetImage(widget.foodInfo.image),
-              ),
-              borderRadius: isMobile
-                  ? null
-                  : const BorderRadius.only(
-                      topLeft: Radius.circular(15),
-                      bottomLeft: Radius.circular(15),
-                    ),
-            ),
-          )
-        ),
-        Positioned(
-          top: 12,
-          left: 12,
-          child: InkWell(
-            onTap: () => Navigator.of(context).pop(),
-            child: Container(
-              height: 40,
-              width: 40,
-              decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(50),
-                  color: const Color(0xff757283).withValues(alpha: 0.5)),
-              child: const Center(
-                  child: Icon(
-                Icons.arrow_back_ios_new,
-                color: white,
-                size: 20,
-              )),
-            ),
-          ),
-        ),
-        Positioned(
-          top: 12,
-          right: 12,
-          child: InkWell(
-            onTap: _toggleFavorite,
-            child: Container(
-              height: 40,
-              width: 40,
-              decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(50),
-                  color: const Color(0xff757283).withValues(alpha: 0.5)),
-              child: Center(
-                  child: Icon(
-                widget.foodInfo.isFavorite
-                    ? Icons.favorite
-                    : Icons.favorite_border,
-                color: widget.foodInfo.isFavorite ? primaryclr : white,
-              )),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDetailsSection(BuildContext context, {bool isMobile = true}) {
-    return Padding(
-      padding: EdgeInsets.all(isMobile ? 12.0 : 24.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 10),
-          Text(
-            widget.foodInfo.name,
-            style: const TextStyle(
-                fontSize: 21.5, fontWeight: FontWeight.bold, color: white),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Icon(Icons.star, color: Color(0xffFCD506), size: 16),
-              Text(
-                widget.foodInfo.rating,
-                style: const TextStyle(fontSize: 12.5, color: white),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "Rp${widget.foodInfo.price.toInt()}",
-                style: const TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.bold, color: white),
-              ),
-              Row(
-                children: [
-                  _buildCounterButton(icon: Icons.remove, onTap: _decrementItem),
-                  SizedBox(width: isMobile ? 16 : 20),
-                  Text(
-                    "$_itemCount",
-                    style: const TextStyle(
-                        fontSize: 22,
-                        color: white,
-                        fontWeight: FontWeight.bold),
-                  ),
-                  SizedBox(width: isMobile ? 16 : 20),
-                  _buildCounterButton(icon: Icons.add, onTap: _incrementItem),
-                ],
-              )
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: widget.foodInfo.tags.map((tag) => Chip(
-                label: Text(tag),
-                backgroundColor: primaryclr,
-                labelStyle:
-                    const TextStyle(color: Colors.white),
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 4, vertical: 0),
-              )).toList(),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            widget.foodInfo.description,
-            style: TextStyle(
-              fontSize: 15,
-              color: Colors.grey[400],
-            ),
-          ),
-          const SizedBox(height: 15),
-          const Text(
-            "Choose Additive",
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: white,
-            ),
-          ),
-          const SizedBox(height: 10),
-          _buildAdditiveRow(
-            additive: additives[0],
-            value: 0,
-          ),
-          const SizedBox(height: 15),
-          _buildAdditiveRow(
-            additive: additives[1],
-            value: 1,
-          ),
-          const SizedBox(height: 15),
-          _buildAdditiveRow(
-            additive: additives[2],
-            value: 2,
-          ),
-          const SizedBox(height: 15),
-          _buildAdditiveRow(
-            additive: additives[3],
-            value: 3,
-          ),
-          const SizedBox(height: 25),
-          Center(
-            child: InkWell(
-              onTap: _addItemToCart,
-              child: Container(
-                height: 50,
-                width: isMobile ? 250 : 300,
-                decoration: BoxDecoration(
-                  color: primaryclr,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Center(
-                  child: Text(
-                    "Add to card",
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          SizedBox(height: isMobile ? 15 : 0),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCounterButton(
-      {required IconData icon, required VoidCallback onTap}) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        height: 35,
-        width: 35,
-        decoration: const BoxDecoration(color: bgcolor2, shape: BoxShape.circle),
-        child: Center(child: Icon(icon, color: white)),
-      ),
-    );
-  }
-
-  Widget _buildAdditiveRow({
-    required Additive additive,
-    required int value,
-  }) {
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 30,
-          backgroundColor: const Color(0xff3A3843),
-          child: Icon(additive.icon, color: additive.iconColor, size: 30),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          additive.name,
-          style: const TextStyle(
-              color: white, fontSize: 16, fontWeight: FontWeight.w500),
-        ),
-        const Spacer(),
-        Text(
-          "Rp${additive.price.toInt()}",
-          style: const TextStyle(color: white, fontSize: 16),
-        ),
-        Radio<int>(
-            value: value,
-            groupValue: _selectedAdditiveIndex,
-            activeColor: primaryclr,
-            onChanged: (int? newValue) {
-              setState(() {
-                _selectedAdditiveIndex = newValue!;
-              });
-            }),
-      ],
     );
   }
 }

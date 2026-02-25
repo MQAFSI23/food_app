@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:food_app/screens/home_screen.dart';
-import 'package:food_app/utilities/utils.dart';
+import 'package:food_app/services/restaurant_provider.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => RestaurantProvider()..fetchRestaurants()),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+      ],
+      child: const MyApp(),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -12,23 +21,41 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
+
     return MaterialApp(
-      title: 'Food App',
+      title: 'Restoraaan',
+      debugShowCheckedModeBanner: false,
+      themeMode: themeProvider.themeMode,
+      
       theme: ThemeData(
-        textTheme: GoogleFonts.oxygenTextTheme(
-            Theme.of(context).textTheme,
-          ).apply(
-            bodyColor: white,
-            displayColor: white,
+        brightness: Brightness.light,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF00C853),
+          brightness: Brightness.light,
         ),
-        scaffoldBackgroundColor: bgcolor,
+        textTheme: GoogleFonts.poppinsTextTheme(ThemeData.light().textTheme),
+        scaffoldBackgroundColor: Colors.grey[50],
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black87,
+          elevation: 0,
+          centerTitle: true,
+        ),
+      ),
+      
+      darkTheme: ThemeData(
         brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSwatch(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF00C853),
           brightness: Brightness.dark,
-          primarySwatch: Colors.green,
-        ).copyWith(
-          primary: primaryclr,
-          secondary: primaryclr,
+        ),
+        textTheme: GoogleFonts.poppinsTextTheme(ThemeData.dark().textTheme),
+        scaffoldBackgroundColor: const Color(0xFF121212),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF1E1E1E),
+          elevation: 0,
+          centerTitle: true,
         ),
       ),
       home: const HomeScreen(),
